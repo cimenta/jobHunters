@@ -60,7 +60,7 @@ export function makeJob(overrides: Partial<Job> = {}): Job {
 export function makeDocument(overrides: Partial<ApplicationDocument> = {}): ApplicationDocument {
   return {
     id: 'd1', application_id: 'a1', type: 'resume', doc_url: '', pdf_url: '', template_id: '',
-    created_at: '2026-10-10T08:00:00.000Z', pdf_exported_at: '', ...overrides,
+    created_at: '2026-10-10T08:00:00.000Z', pdf_exported_at: '', language: '', source_id: '', ...overrides,
   };
 }
 

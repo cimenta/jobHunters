@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { AppError, CALENDAR_COLOR_KEYS, EXPERIENCE_MAX, MENU_ITEMS, MENU_METRICS, OFFLINE_RULES, parseParserRequest, parseRefreshSeconds, PROFILE_KEYS, PROMPT_MAX, PROMPT_PLACEHOLDERS, PROMPT_TYPES, PROMPTS_VERSION, SETTINGS_DEFAULTS, STATUS_TEXT_MAX, stringifyMenuNumbers, type CalendarColorKey, type MenuItem, type PromptType } from '@jobhunters/core';
+  import { AppError, CALENDAR_COLOR_KEYS, DOCUMENT_LANGUAGE_CODES, EXPERIENCE_MAX, MENU_ITEMS, MENU_METRICS, OFFLINE_RULES, parseParserRequest, parseRefreshSeconds, PROFILE_KEYS, PROMPT_MAX, PROMPT_PLACEHOLDERS, PROMPT_TYPES, PROMPTS_VERSION, SETTINGS_DEFAULTS, STATUS_TEXT_MAX, stringifyMenuNumbers, type CalendarColorKey, type MenuItem, type PromptType } from '@jobhunters/core';
   import { api } from '../api';
   import Button from '../components/Button.svelte';
   import Card from '../components/Card.svelte';
@@ -14,7 +14,7 @@
   import { DEFAULT_CALENDAR_COLORS, inkFor } from '../lib/calendar-colors';
   import { tr } from '../lib/i18n.svelte';
   import { describeWarning } from '../lib/errors';
-  import { documentTypeLabel } from '../lib/labels';
+  import { documentTypeLabel, languageLabel } from '../lib/labels';
   import { paths } from '../lib/route';
   import { useResource } from '../lib/resource.svelte';
   import type { SetupResult } from '../api/types';
@@ -30,7 +30,7 @@
   import TransitionsEditor from './TransitionsEditor.svelte';
 
   /** The order of the prompt tabs; the tab names are short, the full name stays on the text field. */
-  const PROMPT_TAB_ORDER: PromptType[] = ['resume_tailor', 'cover_letter', 'answer_question', 'match_job', 'other', 'import_job', 'import_match_job'];
+  const PROMPT_TAB_ORDER: PromptType[] = ['resume_tailor', 'cover_letter', 'answer_question', 'match_job', 'other', 'import_job', 'import_match_job', 'translate_document'];
   const DOCUMENT_TYPES = ['resume', 'cover_letter', 'other'] as const;
   const PLACEHOLDERS = ['{{name}}', '{{email}}', '{{phone}}', '{{address}}', '{{portfolio}}', '{{linkedin}}', '{{github}}', '{{website}}', '{{links}}', '{{company}}', '{{position}}', '{{location}}', '{{date}}', '{{body}}'];
 
@@ -72,7 +72,7 @@
   let historyRevision = $state(0);
   let historyMax = $state('50');
   let historyMaxError = $state('');
-  let prompts = $state<Record<PromptType, string>>({ resume_tailor: '', cover_letter: '', other: '', answer_question: '', match_job: '', import_job: '', import_match_job: '' });
+  let prompts = $state<Record<PromptType, string>>({ resume_tailor: '', cover_letter: '', other: '', answer_question: '', match_job: '', import_job: '', import_match_job: '', translate_document: '' });
   let checkEnabled = $state(false);
   let checkHours = $state('18');
   let immediateRules = $state<string[]>([]);
@@ -86,6 +86,12 @@
   let menuNormalError = $state('');
   let menuBusyError = $state('');
   let docLanguage = $state('en');
+  /** The checked document languages, and the ones added on this page (they stay in the list until saved). */
+  let docLanguages = $state<string[]>(['en', 'cs']);
+  let addedLanguages = $state<string[]>([]);
+  let pickLanguage = $state('');
+  const languageChips = $derived([...new Set(['en', 'cs', ...docLanguages, ...addedLanguages])]);
+  const languageChoices = $derived(DOCUMENT_LANGUAGE_CODES.filter((code) => !languageChips.includes(code)));
   let documentSet = $state<string[]>([]);
   let profileValues = $state<Record<string, string>>({ name: '', email: '', phone: '', address: '', portfolio: '', linkedin: '', github: '', website: '', links: '' });
   let templateType = $state('resume');
@@ -121,6 +127,8 @@
       menuNormal = String(settings.menu_refresh_seconds);
       menuBusy = String(settings.menu_refresh_busy_seconds);
       docLanguage = settings.default_document_language;
+      docLanguages = [...settings.document_languages];
+      addedLanguages = [];
       documentSet = [...settings.default_document_set];
     }
   });
@@ -128,8 +136,20 @@
     if (profile.data) profileValues = { ...profile.data };
   });
 
+  function toggleLanguage(code: string, checked: boolean): void {
+    docLanguages = checked ? [...docLanguages, code] : docLanguages.filter((other) => other !== code);
+  }
+
+  function addLanguage(): void {
+    if (pickLanguage === '') return;
+    addedLanguages = [...addedLanguages, pickLanguage];
+    docLanguages = [...docLanguages, pickLanguage];
+    pickLanguage = '';
+  }
+
   async function saveLanguage(): Promise<void> {
-    await api.updateSettings({ ui_language: uiLanguage, default_document_language: docLanguage });
+    const languages = languageChips.filter((code) => code === docLanguage || docLanguages.includes(code));
+    await api.updateSettings({ ui_language: uiLanguage, default_document_language: docLanguage, document_languages: languages.join(',') });
     await reloadSettings();
     toast.success(tr('ui.settings.savedLanguage'));
   }
@@ -292,6 +312,8 @@
         return tr('ui.settings.promptImport');
       case 'import_match_job':
         return tr('ui.settings.promptImportMatch');
+      case 'translate_document':
+        return tr('ui.settings.promptTranslate');
     }
   }
 
@@ -385,6 +407,30 @@
         <option value="cs">{tr('ui.language.cs')}</option>
       </select>
     </Field>
+    <div class="stack" data-ui="settings.doc-languages">
+      <strong>{tr('ui.settings.docLanguages')}</strong>
+      <span class="muted small">{tr('ui.settings.docLanguagesHint')}</span>
+      <div class="chips">
+        {#each languageChips as code (code)}
+          {@const locked = code === docLanguage}
+          <label class="chip" class:on={locked || docLanguages.includes(code)} data-ui="settings.doc-language.{code}">
+            <input data-ui="settings.doc-language.{code}.check" type="checkbox" checked={locked || docLanguages.includes(code)} disabled={locked} onchange={(event) => toggleLanguage(code, event.currentTarget.checked)} />
+            {languageLabel(code)}{#if locked} · {tr('ui.settings.docLanguagesDefault')}{/if}
+          </label>
+        {/each}
+      </div>
+      {#if languageChoices.length > 0}
+        <div class="row">
+          <select data-ui="settings.doc-languages.pick" class="input" aria-label={tr('ui.settings.docLanguagesAdd')} bind:value={pickLanguage}>
+            <option value="">{tr('ui.settings.docLanguagesPick')}</option>
+            {#each languageChoices as code (code)}
+              <option value={code}>{languageLabel(code)}</option>
+            {/each}
+          </select>
+          <Button ui="settings.doc-languages.add" disabled={pickLanguage === ''} onclick={addLanguage}>{tr('ui.settings.docLanguagesAdd')}</Button>
+        </div>
+      {/if}
+    </div>
     <div><Button variant="primary" ui="settings.language.save" onclick={saveLanguage}>{tr('ui.save')}</Button></div>
   </Card>
 
@@ -792,6 +838,9 @@
   .color-row input[type='color'] { width: 56px; height: 36px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-s); background: transparent; cursor: pointer; }
   .sample { padding: 2px var(--space-3); border-radius: var(--radius-s); font-size: var(--text-s); }
   /* Columns, not a grid: the cards stack under each other without gaps from rows of different heights. */
+  .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .chip { display: inline-flex; align-items: center; gap: var(--space-2); border: 1px solid var(--border); border-radius: 999px; padding: var(--space-1) var(--space-3); min-height: var(--tap); }
+  .chip.on { border-color: var(--accent); font-weight: 600; }
   .general-grid { columns: 260px; column-gap: var(--space-2); }
   .general-grid :global(.card) { gap: var(--space-2); padding: var(--space-3); margin-bottom: var(--space-2); break-inside: avoid; }
   .general-grid :global(h2) { font-size: var(--text-m); margin: 0; }

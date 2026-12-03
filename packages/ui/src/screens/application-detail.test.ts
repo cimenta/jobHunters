@@ -43,6 +43,21 @@ describe('ApplicationsList', () => {
     expect(within(row).getAllByText(/Example s\.r\.o\./).length).toBeGreaterThan(0);
   });
 
+  it('shows the languages of the documents only when an application has several', async () => {
+    const backend = useDevBackend();
+    await api.updateSettings({ document_languages: 'en,cs' });
+    const row = (await api.listApplications()).find((r) => r.job_title === 'Android Developer')!;
+    render(ApplicationsList);
+    const link = (await screen.findByText(/Android Developer – #1/)).closest('a')!;
+    expect(link.querySelector(`[data-ui="application.${row.id}.languages"]`)).toBeNull();
+    const [source] = (await api.getApplication(row.id)).documents;
+    await api.translateDocument(source!.id, source!.language === 'cs' ? 'en' : 'cs');
+    invalidate();
+    await waitFor(() => expect(link.querySelector(`[data-ui="application.${row.id}.languages"]`)).not.toBeNull());
+    expect(link.querySelectorAll('[data-ui^="application.' + row.id + '.language."]')).toHaveLength(2);
+    void backend;
+  });
+
   it('follows the status given in the link and can be changed', async () => {
     useDevBackend();
     navigate('#/applications?status=waiting');

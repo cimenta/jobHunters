@@ -2,6 +2,7 @@ import { ensureFolderPath, fileIdFromUrl, type DriveGateway, type FolderRef } fr
 import { NotFoundError, ValidationError } from '../errors';
 import { isLocale, t, type Locale } from '../i18n';
 import { buildLabel } from '../label';
+import { documentLanguage } from '../languages';
 import type { AppendLog, Repository } from '../repository';
 import type { AppWarning } from '../row-codec';
 import type { Settings } from '../settings';
@@ -132,6 +133,7 @@ export class ApplicationFactory {
           return documents.insert({
             id: newId(), application_id: application.id, type: old.type, doc_url: copy.url, pdf_url: '',
             template_id: old.template_id, created_at: timestamp, pdf_exported_at: '',
+            language: documentLanguage(old, source), source_id: '',
           });
         });
       }
@@ -180,6 +182,7 @@ export class ApplicationFactory {
     return documents.insert({
       id: newId(), application_id: application.id, type, doc_url: created.url, pdf_url: '',
       template_id: '', created_at: timestamp, pdf_exported_at: '',
+      language: application.language, source_id: '',
     });
   }
 
@@ -198,6 +201,7 @@ export class ApplicationFactory {
     return documents.insert({
       id: newId(), application_id: application.id, type: template.type, doc_url: copy.url, pdf_url: '',
       template_id: template.id, created_at: timestamp, pdf_exported_at: '',
+      language: application.language, source_id: '',
     });
   }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applicationRows, buildDashboard, buildMenuCounts, CatalogService, companyRows, jobRows, MAX_INTERVIEW_PREP } from './catalog';
 import { InMemoryRepository } from './repository';
 import { errorOf } from './testing/errors';
-import { makeApplication, makeCompany, makeJob, makeReminder } from './testing/fixtures';
+import { makeApplication, makeCompany, makeDocument, makeJob, makeReminder } from './testing/fixtures';
 import type { AiTask, Application, Company, Job, StatusHistoryEntry } from './types';
 
 const companies = [makeCompany({ id: 'c1', name: 'Example s.r.o.' }), makeCompany({ id: 'c2', name: 'Sample GmbH' })];
@@ -62,6 +62,18 @@ describe('views', () => {
     const withStatus = applications.map((a) => (a.id === 'a1' ? { ...a, status: 'waiting' } : a));
     const [first] = applicationRows(withStatus, rich, companies, history);
     expect(first).toMatchObject({ match_percent: 82, salary_min: 60000, salary_max: 80000, salary_currency: 'CZK', salary_period: 'month', created_at: '2026-10-01T10:00:00.000Z', waiting_since: '2026-10-09T10:00:00.000Z' });
+  });
+  it('lists the languages of the documents of each application once, a document without a language taking the one of its application', () => {
+    const documents = [
+      makeDocument({ id: 'd1', application_id: 'a1', language: '' }),
+      makeDocument({ id: 'd2', application_id: 'a1', language: 'cs' }),
+      makeDocument({ id: 'd3', application_id: 'a1', language: 'cs' }),
+      makeDocument({ id: 'd4', application_id: 'a1', language: 'de' }),
+    ];
+    const rows = applicationRows(applications, jobs, companies, [], documents);
+    expect(rows.find((row) => row.id === 'a1')!.document_languages).toEqual([applications[0]!.language, 'cs', 'de'].filter((code, index, all) => all.indexOf(code) === index));
+    expect(rows.find((row) => row.id === 'a2')!.document_languages).toEqual([]);
+    expect(applicationRows(applications, jobs, companies)[0]!.document_languages).toEqual([]);
   });
   it('keeps the start of waiting when the reminder of a waiting application is rescheduled', () => {
     const history: StatusHistoryEntry[] = [

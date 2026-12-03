@@ -13,6 +13,7 @@ export const HISTORY_KEYS = [
   'ai_prompt_match_job',
   'ai_prompt_import_job',
   'ai_prompt_import_match_job',
+  'ai_prompt_translate_document',
 ] as const;
 export type HistoryKey = (typeof HISTORY_KEYS)[number];
 

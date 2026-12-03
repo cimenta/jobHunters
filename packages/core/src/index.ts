@@ -1,4 +1,5 @@
 export * from './application-service';
+export * from './languages';
 export * from './application-sort';
 export * from './availability';
 export * from './applications';

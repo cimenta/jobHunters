@@ -89,7 +89,7 @@ describe('sortJobs', () => {
 });
 
 describe('filterApplications', () => {
-  const job = { location: '', is_remote: false, is_hybrid: false, match_percent: null, salary_min: null, salary_max: null, salary_currency: '', salary_period: '', created_at: '', waiting_since: '' };
+  const job = { location: '', is_remote: false, is_hybrid: false, match_percent: null, salary_min: null, salary_max: null, salary_currency: '', salary_period: '', created_at: '', waiting_since: '', document_languages: [] };
   const rows = [
     { ...makeApplication({ id: 'a1', status: 'sent', label: 'Example – Android – #1 (2026-10)' }), ...job, job_title: 'Android Developer', company_name: 'Example s.r.o.', location: 'Praha', is_hybrid: true },
     { ...makeApplication({ id: 'a2', status: 'weird' }), ...job, job_title: 'Analyst', company_name: 'Sample GmbH', location: 'Brno', is_remote: true },

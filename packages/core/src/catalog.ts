@@ -8,7 +8,8 @@ import { computeMenuMetrics, type MenuMetrics } from './menu-metrics';
 import { MAX_ASKED_SALARY } from './applications/application-factory';
 import type { Repository } from './repository';
 import { APPLICATION_STATUSES, type ApplicationStatus } from './status';
-import type { AiTask, Application, Company, Job, Reminder, StatusHistoryEntry } from './types';
+import { documentLanguageCodes } from './languages';
+import type { AiTask, Application, ApplicationDocument, Company, Job, Reminder, StatusHistoryEntry } from './types';
 
 export type JobRow = Job & { company_name: string; application_count: number; match_task_status: string; match_task_id: string };
 export type CompanyRow = Company & { job_count: number; application_count: number };
@@ -30,6 +31,8 @@ export type ApplicationRow = Omit<Application, 'interview_prep'> & {
   created_at: string;
   /** When the application went to waiting (only while it is waiting); empty otherwise. */
   waiting_since: string;
+  /** The languages the documents of the application are written in (see documentLanguageCodes); empty without documents. */
+  document_languages: string[];
 };
 
 const DESCRIPTION_PREVIEW = 200;
@@ -75,7 +78,9 @@ export function companyRows(companies: readonly Company[], jobs: readonly Job[],
 }
 
 /** `history` is optional: without it `created_at` and `waiting_since` are empty. */
-export function applicationRows(applications: readonly Application[], jobs: readonly Job[], companies: readonly Company[], history: readonly StatusHistoryEntry[] = []): ApplicationRow[] {
+export function applicationRows(applications: readonly Application[], jobs: readonly Job[], companies: readonly Company[], history: readonly StatusHistoryEntry[] = [], documents: readonly ApplicationDocument[] = []): ApplicationRow[] {
+  const docsOf = new Map<string, ApplicationDocument[]>();
+  for (const doc of documents) docsOf.set(doc.application_id, [...(docsOf.get(doc.application_id) ?? []), doc]);
   const names = companyNames(companies);
   const byId = new Map(jobs.map((job) => [job.id, job]));
   const created = new Map<string, string>();
@@ -105,6 +110,7 @@ export function applicationRows(applications: readonly Application[], jobs: read
       salary_period: job?.salary_period ?? '',
       created_at: created.get(application.id) ?? '',
       waiting_since: application.status === 'waiting' ? (waitingStart.get(application.id) ?? '') : '',
+      document_languages: documentLanguageCodes(docsOf.get(application.id) ?? [], application),
     };
   });
 }

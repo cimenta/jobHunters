@@ -36,6 +36,24 @@ describe('Settings', () => {
     expect((await api.getSettings()).settings.ui_language).toBe('cs');
   });
 
+  it('lets the user choose the document languages, add one and keeps the default among them', async () => {
+    await open();
+    const card = section('Language');
+    const check = (code: string): HTMLInputElement => card.querySelector(`[data-ui="settings.doc-language.${code}.check"]`) as HTMLInputElement;
+    expect(check('en')).toBeChecked();
+    expect(check('en')).toBeDisabled();
+    expect(check('cs')).toBeChecked();
+    await fireEvent.click(check('cs'));
+    await fireEvent.change(card.querySelector('[data-ui="settings.doc-languages.pick"]')!, { target: { value: 'de' } });
+    await fireEvent.click(card.querySelector('[data-ui="settings.doc-languages.add"]')!);
+    expect(check('de')).toBeChecked();
+    await fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await api.getSettings()).settings.document_languages).toEqual(['en', 'de']));
+    await fireEvent.change(within(card).getByLabelText('Default language of documents'), { target: { value: 'cs' } });
+    await fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await api.getSettings()).settings.document_languages).toEqual(['en', 'cs', 'de']));
+  });
+
   it('saves the calendar colors, keeps a color left at its default as no choice, and resets them', async () => {
     await open();
     const pick = (name: string): HTMLInputElement => document.querySelector(`[data-ui="settings.calendar-colors.${name}"]`) as HTMLInputElement;
@@ -460,9 +478,9 @@ describe('Settings: AI prompt tabs', () => {
     const card = section('AI prompts');
     const tabs = within(card).getAllByRole('tab').map((tab) => tab.getAttribute('data-ui'));
     expect(tabs).toEqual([
-      'tab.prompts.resume_tailor', 'tab.prompts.cover_letter', 'tab.prompts.answer_question', 'tab.prompts.match_job', 'tab.prompts.other', 'tab.prompts.import_job', 'tab.prompts.import_match_job',
+      'tab.prompts.resume_tailor', 'tab.prompts.cover_letter', 'tab.prompts.answer_question', 'tab.prompts.match_job', 'tab.prompts.other', 'tab.prompts.import_job', 'tab.prompts.import_match_job', 'tab.prompts.translate_document',
     ]);
-    expect(within(card).getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual(['Resume', 'Cover letter', 'Questions', 'Job match', 'Document', 'Import', 'Import + match']);
+    expect(within(card).getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual(['Resume', 'Cover letter', 'Questions', 'Job match', 'Document', 'Import', 'Import + match', 'Translation']);
     expect(document.querySelectorAll('[data-ui^="settings.prompt."]:is(textarea)').length).toBe(1);
     const first = card.querySelector('[data-ui="settings.prompt.resume_tailor"]') as HTMLTextAreaElement;
     await fireEvent.input(first, { target: { value: 'My resume prompt {{document_id}}' } });

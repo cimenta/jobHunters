@@ -13,6 +13,7 @@
   import { formatDate, safeHttpUrl } from '../lib/format';
   import { jobFacts, matchColor } from '../lib/job-facts';
   import { tr } from '../lib/i18n.svelte';
+  import { documentLanguageCodes } from '@jobhunters/core';
   import { useResource } from '../lib/resource.svelte';
   import { paths } from '../lib/route';
   import { invalidate } from '../state/invalidate.svelte';
@@ -30,6 +31,13 @@
   let { id }: { id: string } = $props();
 
   const detail = useResource(() => api.getApplication(id), () => id);
+
+  /** The tab Documents names the languages of the documents when there are several, so the other versions are noticed. */
+  function documentsTabLabel(data: { application: { language: string }; documents: { language: string }[] }): string {
+    const codes = documentLanguageCodes(data.documents, data.application);
+    const name = tr('ui.app.tab.documents');
+    return codes.length > 1 ? name + ' · ' + codes.map((code) => code.toUpperCase()).join(' ') : name;
+  }
   let tab = $state('ad');
   /** Whether the window that asks for the link of an ad without one is open. */
   let linking = $state(false);
@@ -40,7 +48,7 @@
     detail.data
       ? [
           { id: 'ad', label: tr('ui.app.tab.ad') },
-          { id: 'documents', label: tr('ui.app.tab.documents'), count: detail.data.documents.length },
+          { id: 'documents', label: documentsTabLabel(detail.data), count: detail.data.documents.length },
           { id: 'questions', label: tr('ui.app.tab.questions'), count: detail.data.questions.length },
           { id: 'communications', label: tr('ui.app.tab.communications'), count: detail.data.communications.length },
           { id: 'interview', label: tr('ui.app.tab.interview') },

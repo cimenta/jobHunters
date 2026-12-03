@@ -14,7 +14,7 @@ const email = (over: Partial<Email> = {}): Email => ({
 
 const row = (over: Partial<ApplicationRow> & { id: string; job_id: string }): ApplicationRow => {
   const { interview_prep: _drop, ...base } = makeApplication(over);
-  return { ...base, job_title: 'Developer', company_name: 'Acme', location: '', is_remote: false, is_hybrid: false, match_percent: null, salary_min: null, salary_max: null, salary_currency: '', salary_period: '', created_at: '', waiting_since: '', ...over };
+  return { ...base, job_title: 'Developer', company_name: 'Acme', location: '', is_remote: false, is_hybrid: false, match_percent: null, salary_min: null, salary_max: null, salary_currency: '', salary_period: '', created_at: '', waiting_since: '', document_languages: [], ...over };
 };
 
 const acme = makeCompany({ id: 'c1', name: 'Acme s.r.o.', website: 'https://www.acme.example' });

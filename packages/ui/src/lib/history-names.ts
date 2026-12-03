@@ -10,6 +10,7 @@ const NAMES: Record<string, string> = {
   ai_prompt_match_job: 'ui.settings.promptMatch',
   ai_prompt_import_job: 'ui.settings.promptImport',
   ai_prompt_import_match_job: 'ui.settings.promptImportMatch',
+  ai_prompt_translate_document: 'ui.settings.promptTranslate',
 };
 
 /** The name the user knows a tracked text by (the key of its setting when it is not known). */

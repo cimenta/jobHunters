@@ -1,5 +1,5 @@
-import { DIRECTIONS_BY_KIND, communicationKind } from '@jobhunters/core';
-import { tr } from './i18n.svelte';
+import { DIRECTIONS_BY_KIND, communicationKind, languageName } from '@jobhunters/core';
+import { tr, ui } from './i18n.svelte';
 
 /** "suspected http_gone: 404" -> a sentence in the language of the app. */
 export function availabilityReasonLabel(reason: string): string {
@@ -23,6 +23,18 @@ export function availabilityLabel(value: string): string {
     default:
       return tr('ui.availability.unknown');
   }
+}
+
+/** The name of a document language in the language of the app. */
+export function languageLabel(code: string): string {
+  if (code === 'en' || code === 'cs') return tr(`ui.language.${code}`);
+  try {
+    const name = new Intl.DisplayNames([ui.locale], { type: 'language' }).of(code);
+    if (name !== undefined && name !== code) return name.charAt(0).toLocaleUpperCase(ui.locale) + name.slice(1);
+  } catch {
+    // No Intl names here: the English name below.
+  }
+  return languageName(code);
 }
 
 export function documentTypeLabel(type: string): string {
@@ -90,7 +102,7 @@ export function sortLabel(key: string): string {
   return tr(`ui.sort.${key}`);
 }
 
-export const AI_TASK_TYPES = ['import_job', 'import_match_job', 'match_job', 'resume_tailor', 'cover_letter', 'other', 'answer_question'];
+export const AI_TASK_TYPES = ['import_job', 'import_match_job', 'match_job', 'resume_tailor', 'cover_letter', 'other', 'answer_question', 'translate_document'];
 
 export function aiTaskTypeLabel(type: string): string {
   switch (type) {
@@ -100,6 +112,8 @@ export function aiTaskTypeLabel(type: string): string {
       return tr('ui.tasks.type.import_match_job');
     case 'match_job':
       return tr('ui.tasks.type.match_job');
+    case 'translate_document':
+      return tr('ui.tasks.type.translate_document');
     case 'answer_question':
       return tr('ui.tasks.type.answer_question');
     case 'resume_tailor':

@@ -117,7 +117,7 @@ export function createApplicationHandlers(c: Container): Record<string, Handler>
       return c.lock.run(() => c.applicationFactory.addDocument(applicationId, templateId));
     },
 
-    listApplications: () => applicationRows(c.applications.list(), c.jobs.list(), c.companies.list(), c.history.list()),
+    listApplications: () => applicationRows(c.applications.list(), c.jobs.list(), c.companies.list(), c.history.list(), c.documents.list()),
 
     listJobs: () => jobRows(c.jobs.list(), c.companies.list(), c.applications.list(), c.tasks.list()),
 
@@ -160,6 +160,27 @@ export function createApplicationHandlers(c: Container): Record<string, Handler>
       const documentId = requireString(input, 'documentId', 'requestDocumentAi');
       const notes = optionalString(input, 'notes', 'requestDocumentAi') ?? '';
       return c.lock.run(() => c.aiTaskService.requestDocument(documentId, notes));
+    },
+
+    /** Translate: a copy of the document in the target language plus an AI task that translates it. */
+    translateDocument: (args) => {
+      const input = asRecord(args, 'translateDocument');
+      const documentId = requireString(input, 'documentId', 'translateDocument');
+      const language = requireString(input, 'language', 'translateDocument');
+      const notes = optionalString(input, 'notes', 'translateDocument') ?? '';
+      return c.lock.run(() => {
+        const document = c.documentService.createTranslation(documentId, language);
+        const task = c.aiTaskService.requestTranslation(document.id, notes);
+        return { document, task };
+      });
+    },
+
+    /** Queues the translation of a copy again, after the first task failed or was removed. */
+    requestTranslationAi: (args) => {
+      const input = asRecord(args, 'requestTranslationAi');
+      const documentId = requireString(input, 'documentId', 'requestTranslationAi');
+      const notes = optionalString(input, 'notes', 'requestTranslationAi') ?? '';
+      return c.lock.run(() => c.aiTaskService.requestTranslation(documentId, notes));
     },
 
     requestQuestionAi: (args) => {

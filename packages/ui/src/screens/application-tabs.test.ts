@@ -701,3 +701,88 @@ describe('Interview tab Markdown editor', () => {
     expect(text().value.startsWith('**')).toBe(false);
   });
 });
+
+describe('Documents tab: translations', () => {
+  async function openDocuments(languages = 'en,cs,de') {
+    const backend = useDevBackend();
+    await api.updateSettings({ document_languages: languages });
+    const id = await androidApplicationId();
+    render(ApplicationDetail, { id });
+    await fireEvent.click(await screen.findByRole('tab', { name: /Documents/ }));
+    await screen.findAllByLabelText('Content by AI');
+    return { id, backend };
+  }
+  const el = (ui: string): HTMLElement | null => document.querySelector(`[data-ui="${ui}"]`);
+  const translateButton = (): HTMLElement => document.querySelector('[data-ui^="doc.translate."]') as HTMLElement;
+
+  it('shows the language of every document and offers Translate only while a language is missing', async () => {
+    const { id } = await openDocuments('en');
+    const [doc] = (await api.getApplication(id)).documents;
+    expect(el(`doc.${doc!.id}.language`)).toHaveTextContent('English');
+    expect(translateButton()).toBeNull();
+  });
+
+  it('translates a document: a new copy in the chosen language with an AI task, the original stays', async () => {
+    const { id } = await openDocuments();
+    const before = (await api.getApplication(id)).documents;
+    await fireEvent.click(translateButton());
+    const select = (await screen.findByRole('dialog')).querySelector('[data-ui="translate.language"]') as HTMLSelectElement;
+    expect([...select.options].map((option) => option.value)).toEqual(['cs', 'de']);
+    await fireEvent.change(select, { target: { value: 'de' } });
+    await fireEvent.input(el('translate.notes')!, { target: { value: 'Use the formal form' } });
+    await fireEvent.click(el('translate.submit')!);
+    await waitFor(async () => expect((await api.getApplication(id)).documents).toHaveLength(before.length + 1));
+    const detail = await api.getApplication(id);
+    const copy = detail.documents.find((doc) => doc.source_id !== '')!;
+    expect(copy).toMatchObject({ language: 'de', type: before[0]!.type, source_id: before[0]!.id });
+    expect(detail.documents.find((doc) => doc.id === before[0]!.id)).toMatchObject({ doc_url: before[0]!.doc_url });
+    const task = detail.tasks.find((t) => t.type === 'translate_document')!;
+    expect(task).toMatchObject({ target_id: copy.id, status: 'pending' });
+    expect(task.instructions).toContain('Use the formal form');
+    expect(toasts.map((t) => t.text)).toContain('Translation to German requested: the copy is in the list.');
+    await waitFor(() => expect(el(`doc.${copy.id}.language`)).toHaveTextContent('German'));
+    expect(el(`doc.${copy.id}.source`)).toHaveTextContent('Translation of:');
+    expect(el(`doc.${copy.id}.translating`)).toHaveTextContent('Being translated');
+    expect(el(`doc.ai.${copy.id}`)).toBeNull();
+  });
+
+  it('shows the translations as a tree under their original, with the languages in the tab and in the list', async () => {
+    const { id } = await openDocuments();
+    const [original] = (await api.getApplication(id)).documents;
+    expect(screen.getByRole('tab', { name: /Documents/ }).textContent).not.toMatch(/·/);
+    await fireEvent.click(translateButton());
+    await fireEvent.click((await screen.findByRole('dialog')).querySelector('[data-ui="translate.submit"]')!);
+    await waitFor(async () => expect((await api.getApplication(id)).documents).toHaveLength(3));
+    const copy = (await api.getApplication(id)).documents.find((doc) => doc.source_id === original!.id)!;
+    await waitFor(() => expect(el(`doc.${copy.id}`)).not.toBeNull());
+    const items = [...document.querySelectorAll('[data-ui^="doc."][data-ui$="' + copy.id + '"], [data-ui="doc.' + original!.id + '"]')].filter((node) => node.tagName === 'LI');
+    expect(items.map((node) => node.getAttribute('data-ui'))).toEqual([`doc.${original!.id}`, `doc.${copy.id}`]);
+    expect(el(`doc.${original!.id}`)!.nextElementSibling).toBe(el(`doc.${copy.id}`));
+    expect(el(`doc.${copy.id}`)!.classList.contains('child')).toBe(true);
+    expect(el(`doc.${original!.id}`)!.classList.contains('child')).toBe(false);
+    expect(el(`doc.${original!.id}.kind`)).toHaveTextContent('Original');
+    expect(el(`doc.${copy.id}.kind`)).toHaveTextContent('Translation');
+    const rows = await api.listApplications();
+    expect(rows.find((row) => row.id === id)!.document_languages).toHaveLength(2);
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Documents/ }).textContent).toMatch(/·\s*[A-Z]{2} [A-Z]{2}/));
+  });
+
+  it('lets a failed translation be requested again', async () => {
+    const { id, backend } = await openDocuments();
+    await fireEvent.click(translateButton());
+    await fireEvent.click((await screen.findByRole('dialog')).querySelector('[data-ui="translate.submit"]')!);
+    await waitFor(async () => expect((await api.getApplication(id)).tasks).toHaveLength(1));
+    const first = (await api.getApplication(id)).tasks[0]!;
+    backend.container.tasks.update(first.id, { status: 'failed', ai_note: 'The copy could not be opened' });
+    invalidate();
+    const copyId = first.target_id;
+    const retry = await waitFor(() => {
+      const button = el(`doc.translation.retry.${copyId}`);
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    await fireEvent.click(retry);
+    await waitFor(async () => expect((await api.getApplication(id)).tasks.filter((t) => t.status === 'pending')).toHaveLength(1));
+    expect(toasts.map((t) => t.text)).toContain('The translation was requested again.');
+  });
+});

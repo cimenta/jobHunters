@@ -27,7 +27,7 @@ const REMINDER_COLUMNS = [
 
 const STATUS_HISTORY_COLUMNS = ['application_id', 'from', 'to', 'at'] as const satisfies readonly (keyof StatusHistoryEntry)[];
 const DOCUMENT_COLUMNS = [
-  'id', 'application_id', 'type', 'doc_url', 'pdf_url', 'template_id', 'created_at', 'pdf_exported_at',
+  'id', 'application_id', 'type', 'doc_url', 'pdf_url', 'template_id', 'created_at', 'pdf_exported_at', 'language', 'source_id',
 ] as const satisfies readonly (keyof ApplicationDocument)[];
 const QUESTION_COLUMNS = [
   'id', 'application_id', 'position', 'question', 'answer', 'max_sentences', 'status', 'created_at', 'updated_at',
@@ -115,7 +115,7 @@ export const ALLOWED_VALUES: Readonly<Record<string, readonly string[]>> = {
   'Emails.state': ['new', 'suggested', 'confirmed', 'ignored', 'archived'],
   'Reminders.status': ['open', 'done', 'dismissed'],
   'Reminders.source': ['manual', 'waiting', 'homework'],
-  'Tasks.type': ['cover_letter', 'resume_tailor', 'answer_question', 'rewrite', 'summarize_job', 'extract_job', 'match_job', 'import_job', 'import_match_job', 'other'],
+  'Tasks.type': ['cover_letter', 'resume_tailor', 'answer_question', 'rewrite', 'summarize_job', 'extract_job', 'match_job', 'import_job', 'import_match_job', 'translate_document', 'other'],
   'Tasks.target_type': ['document', 'question', 'job'],
   'Tasks.status': ['pending', 'in_progress', 'done', 'needs_input', 'failed'],
   'Templates.type': ['resume', 'cover_letter', 'other'],

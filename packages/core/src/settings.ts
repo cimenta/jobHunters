@@ -1,6 +1,7 @@
 import { ValidationError } from './errors';
 import { isHistoryKey, type SettingsHistory } from './history';
 import { isLocale, type Locale } from './i18n';
+import { parseDocumentLanguages } from './languages';
 import type { KeyValueStore } from './key-value';
 import { NO_LOCK, type Lock } from './lock';
 import type { AppWarning } from './row-codec';
@@ -21,6 +22,7 @@ export const SETTING_KEYS = [
   'result_notices',
   'candidate_experience',
   'default_document_language',
+  'document_languages',
   'reminder_time',
   'reminder_email',
   'availability_check_enabled',
@@ -53,6 +55,7 @@ export const SETTING_KEYS = [
   'ai_prompt_match_job',
   'ai_prompt_import_job',
   'ai_prompt_import_match_job',
+  'ai_prompt_translate_document',
   'ai_prompts_version',
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
@@ -65,6 +68,8 @@ export interface Settings {
   /** Whether the interface shows a notice when an operation finishes (success or error). */
   result_notices: boolean;
   default_document_language: Locale;
+  /** Languages a document may be written in or translated to; always holds the default document language. Stored comma-separated. */
+  document_languages: string[];
   /** Free text: the candidate's experience, read by the AI when it evaluates a job match. */
   candidate_experience: string;
   /** HH:MM, local time of the script time zone. */
@@ -124,6 +129,7 @@ export interface Settings {
   ai_prompt_match_job: string;
   ai_prompt_import_job: string;
   ai_prompt_import_match_job: string;
+  ai_prompt_translate_document: string;
   /** The version of the default prompts the user accepted (reset to them or chose to keep their own); empty = never. */
   ai_prompts_version: string;
 }
@@ -137,6 +143,7 @@ export const SETTINGS_DEFAULTS: Readonly<Record<SettingKey, string>> = {
   result_notices: 'true',
   candidate_experience: '',
   default_document_language: 'en',
+  document_languages: 'en,cs',
   reminder_time: '08:00',
   reminder_email: '',
   availability_check_enabled: 'false',
@@ -169,6 +176,7 @@ export const SETTINGS_DEFAULTS: Readonly<Record<SettingKey, string>> = {
   ai_prompt_match_job: defaultPrompt('match_job'),
   ai_prompt_import_job: defaultPrompt('import_job'),
   ai_prompt_import_match_job: defaultPrompt('import_match_job'),
+  ai_prompt_translate_document: defaultPrompt('translate_document'),
   ai_prompts_version: '',
 };
 
@@ -200,6 +208,7 @@ const PARSERS: { [K in SettingKey]: (raw: string) => Settings[K] | undefined } =
   ui_theme: (raw) => (['system', 'light', 'dark'].includes(raw.trim()) ? (raw.trim() as UiTheme) : undefined),
   candidate_experience: (raw) => (raw.length <= EXPERIENCE_MAX ? raw : undefined),
   default_document_language: (raw) => (isLocale(raw.trim()) ? (raw.trim() as Locale) : undefined),
+  document_languages: parseDocumentLanguages,
   reminder_time: (raw) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(raw.trim()) ? raw.trim() : undefined),
   reminder_email: (raw) => (raw.trim() === '' || /^[^@\s]+@[^@\s]+$/.test(raw.trim()) ? raw.trim() : undefined),
   result_notices: (raw) => (['true', 'false'].includes(raw.trim().toLowerCase()) ? raw.trim().toLowerCase() === 'true' : undefined),
@@ -248,6 +257,7 @@ const PARSERS: { [K in SettingKey]: (raw: string) => Settings[K] | undefined } =
   ai_prompt_match_job: parsePrompt,
   ai_prompt_import_job: parsePrompt,
   ai_prompt_import_match_job: parsePrompt,
+  ai_prompt_translate_document: parsePrompt,
   ai_prompts_version: (raw) => (/^\d{0,6}$/.test(raw.trim()) ? raw.trim() : undefined),
 };
 
@@ -267,6 +277,10 @@ export function parseSettings(stored: Readonly<Record<string, string>>): { setti
   };
   const settings = {} as Record<SettingKey, unknown>;
   for (const key of SETTING_KEYS) settings[key] = resolve(key);
+  // The default language of the documents is always one of the languages documents may have.
+  const languages = settings.document_languages as string[];
+  const fallback = settings.default_document_language as string;
+  if (!languages.includes(fallback)) settings.document_languages = [fallback, ...languages];
   return { settings: settings as unknown as Settings, warnings };
 }
 

@@ -2,6 +2,15 @@
 
 All notable changes are documented here. The format follows Keep a Changelog and the project uses Semantic Versioning.
 
+## [0.28.0] - 2026-12-02
+
+- **Documents in more languages.** Settings > General > Language has a new list **Document languages**: tick the languages a document may have (English and Czech to begin with, and a list of other languages to add, for example German). The default language of documents always belongs to the list.
+- A document now has a **language**, shown next to its name on the tab **Documents** of an application (a document made earlier takes the language of its application).
+- New button **Translate…** on every document that can still be translated to one of the document languages. It makes a **copy** of the document in the language you choose (the original stays as it is) and queues an **AI task** that translates the copy; you can add your own notes for the AI. The copy is a new document with its own PDF, marked "Translation of …", and shows "Being translated" until the task is done; a failed task can be started again with **Translate again**. A document is translated to each language once.
+- The versions are easy to see: on the tab **Documents** a translation sits right under its original with a line to it and the labels **Original** and **Translation**; the tab names the languages of the documents (for example "Documents · EN CS DE") when there are several; and the list of applications shows small language labels under an application whose documents are in more than one language.
+- New AI prompt **Translation** (Settings > AI prompts) and a new type **Translation** in the list of AI tasks.
+- **Run Setup after the update** (Settings > General > Run setup): the sheet Documents gets two new columns, `language` and `source_id`. Until then the documents cannot be read; the red "!" by Settings tells you so.
+
 ## [0.27.4] - 2026-11-20
 
 - An e-mail can be **archived**: the new button **Archive** (on a new, suggested or ignored e-mail) gives it its own state, **Archived**, with its own mark. An archived e-mail is not in the **Unprocessed** list, is not counted in **Parse e-mails** and is not parsed or saved; **Unarchive** puts it back where it was (suggested if it had been parsed, otherwise new).

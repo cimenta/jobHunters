@@ -209,3 +209,27 @@ describe('history_max_versions', () => {
     expect(error).toMatchObject({ code: 'settings_invalid', params: { key: 'history_max_versions', value } });
   });
 });
+
+describe('document languages setting', () => {
+  it('defaults to English and Czech', () => {
+    expect(parseSettings({}).settings.document_languages).toEqual(['en', 'cs']);
+  });
+
+  it('always holds the default document language', () => {
+    const { settings, warnings } = parseSettings({ default_document_language: 'cs', document_languages: 'en,de' });
+    expect(settings.document_languages).toEqual(['cs', 'en', 'de']);
+    expect(warnings).toEqual([]);
+  });
+
+  it('falls back to the default with a warning when a language is unknown', () => {
+    const { settings, warnings } = parseSettings({ document_languages: 'en,klingon' });
+    expect(settings.document_languages).toEqual(['en', 'cs']);
+    expect(warnings).toMatchObject([{ code: 'setting_invalid', params: { key: 'document_languages' } }]);
+  });
+
+  it('has a default prompt for translating a document', () => {
+    const prompt = parseSettings({}).settings.ai_prompt_translate_document;
+    expect(prompt).toContain('{{source_document_id}}');
+    expect(prompt).toContain('{{language}}');
+  });
+});

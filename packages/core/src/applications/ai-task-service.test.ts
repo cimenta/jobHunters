@@ -20,8 +20,9 @@ function setup(experience = 'Ten years of TypeScript', templates: Partial<Record
       { id: 'q3', application_id: 'a1', position: 3, question: 'Notice period?', answer: 'Two months', max_sentences: null, status: 'answered', created_at: '', updated_at: '' },
     ]),
     documents: new InMemoryRepository<ApplicationDocument>([
-      { id: 'd1', application_id: 'a1', type: 'cover_letter', doc_url: 'https://docs.google.com/document/d/x/edit', pdf_url: '', template_id: '', created_at: '', pdf_exported_at: '' },
-      { id: 'd2', application_id: 'a1', type: 'resume', doc_url: 'https://docs.google.com/document/d/y/edit', pdf_url: '', template_id: '', created_at: '', pdf_exported_at: '' },
+      { id: 'd1', application_id: 'a1', type: 'cover_letter', doc_url: 'https://docs.google.com/document/d/x/edit', pdf_url: '', template_id: '', created_at: '', pdf_exported_at: '', language: '', source_id: '' },
+      { id: 'd2', application_id: 'a1', type: 'resume', doc_url: 'https://docs.google.com/document/d/y/edit', pdf_url: '', template_id: '', created_at: '', pdf_exported_at: '', language: '', source_id: '' },
+      { id: 'd3', application_id: 'a1', type: 'resume', doc_url: 'https://docs.google.com/document/d/z/edit', pdf_url: '', template_id: '', created_at: '', pdf_exported_at: '', language: 'de', source_id: 'd2' },
     ]),
     newId: sequentialIds('t'),
     now: () => '2026-10-11T08:00:00.000Z',
@@ -194,5 +195,37 @@ describe('AiTaskService import', () => {
     const t = other.service.requestImport('j1');
     other.service.remove(t.id);
     expect(other.jobs.get('j1')).toBeDefined();
+  });
+});
+
+describe('AiTaskService translation', () => {
+  it('queues a translation task that points at the copy and at the original and names both languages', () => {
+    const { service } = setup();
+    const task = service.requestTranslation('d3', 'Use the formal form');
+    expect(task).toMatchObject({ type: 'translate_document', target_type: 'document', target_id: 'd3', status: 'pending', application_id: 'a1', job_id: 'j1' });
+    expect(task.instructions).toContain('the sheet Documents, the row with id d3');
+    expect(task.instructions).toContain('the row with id d2');
+    expect(task.instructions).toContain('Source language: Czech. Target language: German.');
+    expect(task.instructions).toContain('Instructions from the user: Use the formal form');
+    expect(task.instructions).not.toMatch(/{{/);
+  });
+
+  it('needs no experience, returns the waiting task instead of a duplicate and queues another after it finished', () => {
+    const { service, tasks } = setup('');
+    const first = service.requestTranslation('d3');
+    expect(service.requestTranslation('d3').id).toBe(first.id);
+    tasks.update(first.id, { status: 'failed' });
+    expect(service.requestTranslation('d3').id).not.toBe(first.id);
+  });
+
+  it('refuses a document that is not a translation and an unknown one', () => {
+    const { service } = setup();
+    expect(errorOf(() => service.requestTranslation('d2'))).toMatchObject({ code: 'document_not_translation' });
+    expect(errorOf(() => service.requestTranslation('ghost'))).toMatchObject({ code: 'document_not_found' });
+  });
+
+  it('writes a document task in the language of the document', () => {
+    const { service } = setup();
+    expect(service.requestDocument('d3').instructions).toContain('German');
   });
 });

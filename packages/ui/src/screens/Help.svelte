@@ -140,6 +140,7 @@
       <li>{tr('ui.help.applications.i10')}</li>
       <li>{tr('ui.help.applications.i11')}</li>
       <li>{tr('ui.help.applications.i12')}</li>
+      <li>{tr('ui.help.applications.i13')}</li>
       <li>{tr('ui.help.applications.interview', { max: MAX_INTERVIEW_PREP.toLocaleString(ui.locale) })}</li>
     </ul>
     <Screenshot ui="help.shot.applications" src={applicationsShot} caption={tr('ui.help.shot.applications')} />
@@ -226,6 +227,7 @@
       <li>{tr('ui.help.settings.i11')}</li>
       <li>{tr('ui.help.settings.i12')}</li>
       <li>{tr('ui.help.settings.i13')}</li>
+      <li>{tr('ui.help.settings.i14')}</li>
     </ul>
     <p><a data-ui="help.open.settings" href={paths.settings}>{tr('ui.help.open', { name: tr('ui.help.settings.title') })}</a></p>
   </Card>

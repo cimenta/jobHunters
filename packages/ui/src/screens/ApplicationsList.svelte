@@ -2,6 +2,7 @@
   import { APPLICATION_STATUSES, DEFAULT_TRANSITIONS, LIST_SORT_KEYS, sortApplications, type ApplicationStatus, type ListSortKey } from '@jobhunters/core';
   import { api } from '../api';
   import ApplicationFacts from '../components/ApplicationFacts.svelte';
+  import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import ErrorBlock from '../components/ErrorBlock.svelte';
@@ -12,7 +13,7 @@
   import { filterApplications } from '../lib/filters';
   import { formatDate } from '../lib/format';
   import { tr } from '../lib/i18n.svelte';
-  import { sortLabel } from '../lib/labels';
+  import { languageLabel, sortLabel } from '../lib/labels';
   import { useResource } from '../lib/resource.svelte';
   import { paths } from '../lib/route';
   import { navigate, router } from '../lib/router.svelte';
@@ -107,6 +108,14 @@
                 <span class="label">{application.label}</span>
                 <span class="muted small">{[application.job_title, application.company_name].filter((part) => part !== '').join(' · ')}</span>
                 <ApplicationFacts row={application} by={listSort.by} ui="application.{application.id}" {now} />
+                {#if application.document_languages.length > 1}
+                  <span class="langs small muted" data-ui="application.{application.id}.languages">
+                    {tr('ui.apps.documentLanguages')}
+                    {#each application.document_languages as code (code)}
+                      <Badge ui="application.{application.id}.language.{code}" text={code.toUpperCase()} title={languageLabel(code)} color="var(--surface-2)" textColor="var(--text)" />
+                    {/each}
+                  </span>
+                {/if}
                 {#if application.last_activity_at !== ''}
                   <span class="muted small">{tr('ui.apps.lastActivity', { date: formatDate(application.last_activity_at) })}</span>
                 {/if}
@@ -124,6 +133,7 @@
   .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); align-items: end; }
   .stack-tight { display: flex; flex-direction: column; gap: 2px; }
   .label { font-weight: 600; }
+  .langs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
   .sortline { display: flex; gap: var(--space-2); }
   .dir { width: var(--tap); min-height: var(--tap); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-s); cursor: pointer; }
   .dir:disabled { opacity: 0.45; cursor: default; }

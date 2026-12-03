@@ -395,6 +395,23 @@ describe('overview api', () => {
     return { ...ctx, jobId, applicationId };
   }
 
+  it('translates a document: a copy in the new language and an AI task, and checks what it is given', () => {
+    const { api, applicationId } = seeded();
+    api('updateSettings', { document_languages: 'en,cs,de' });
+    const doc = (api('getApplication', { id: applicationId }) as { data: { documents: { id: string; translate_to: string[] }[] } }).data.documents[0]!;
+    expect(doc.translate_to).toEqual(['cs', 'de']);
+    const result = api('translateDocument', { documentId: doc.id, language: 'de', notes: 'Formal' }) as { ok: boolean; data: { document: { id: string; language: string; source_id: string }; task: { id: string; type: string; target_id: string; status: string } } };
+    expect(result.ok).toBe(true);
+    expect(result.data.document).toMatchObject({ language: 'de', source_id: doc.id });
+    expect(result.data.task).toMatchObject({ type: 'translate_document', target_id: result.data.document.id, status: 'pending' });
+    expect(api('translateDocument', { documentId: doc.id, language: 'de' })).toMatchObject({ ok: false, error: { code: 'translation_exists' } });
+    expect(api('translateDocument', { documentId: doc.id, language: 'fr' })).toMatchObject({ ok: false, error: { code: 'language_not_allowed' } });
+    expect(api('translateDocument', { documentId: 5, language: 'de' })).toMatchObject({ ok: false, error: { code: 'invalid_arguments' } });
+    expect(api('translateDocument', { documentId: 'ghost', language: 'de' })).toMatchObject({ ok: false, error: { code: 'document_not_found' } });
+    expect(api('requestTranslationAi', { documentId: doc.id })).toMatchObject({ ok: false, error: { code: 'document_not_translation' } });
+    expect(api('requestTranslationAi', { documentId: result.data.document.id })).toMatchObject({ ok: true, data: { id: result.data.task.id } });
+  });
+
   it('saves the interview preparation of an application, refuses one over the cell limit and keeps it out of the lists', () => {
     const { api, applicationId } = seeded();
     expect(api('updateApplication', { id: applicationId, interview_prep: 'Ask about the team.' })).toMatchObject({ ok: true, data: { interview_prep: 'Ask about the team.' } });

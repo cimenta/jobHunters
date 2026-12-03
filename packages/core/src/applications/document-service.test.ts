@@ -17,10 +17,12 @@ function setup(now = '2026-10-11T09:00:00.000Z') {
   const applications = new InMemoryRepository<Application>([makeApplication({ id: 'a1', label: 'Acme – Dev – #1 (2026-10)', language: 'en', folder_url: folder.url })]);
   const documents = new InMemoryRepository<ApplicationDocument>([makeDocument({ id: 'd1', application_id: 'a1', type: 'resume', doc_url: copy.url })]);
   let clock = now;
+  let counter = 0;
+  let languages = ['en', 'cs', 'de'];
   const jobs = new InMemoryRepository<Job>([makeJob({ id: 'j1', company_id: 'c1', title: 'Android Developer' })]);
   const companies = new InMemoryRepository<Company>([makeCompany({ id: 'c1', name: 'Example s.r.o.' })]);
-  const service = new DocumentService({ documents, applications, drive, jobs, companies, profileName: () => 'Eva Example', now: () => clock });
-  return { service, drive, documents, applications, jobs, copy, setNow: (value: string) => { clock = value; } };
+  const service = new DocumentService({ documents, applications, drive, jobs, companies, profileName: () => 'Eva Example', languages: () => languages, newId: () => `d-new-${++counter}`, now: () => clock });
+  return { service, drive, documents, applications, jobs, copy, folder, setNow: (value: string) => { clock = value; }, setLanguages: (value: string[]) => { languages = value; } };
 }
 
 describe('exportPdf', () => {
@@ -155,5 +157,66 @@ describe('pdfFileName', () => {
     expect(name).toContain('Dev Ops');
     expect(name).not.toContain('#');
     expect(name).not.toContain('(2026-10)');
+  });
+});
+
+describe('translations', () => {
+  it('copies the document into the folder of the application as a new document in the target language', () => {
+    const { service, documents, drive, folder } = setup();
+    const view = service.createTranslation('d1', 'cs');
+    expect(view).toMatchObject({ id: 'd-new-1', application_id: 'a1', type: 'resume', language: 'cs', source_id: 'd1', pdf_url: '' });
+    expect(documents.get('d1')).toMatchObject({ language: '' });
+    expect(documents.list()).toHaveLength(2);
+    const copied = [...drive.documents.values()].filter((doc) => doc.folderId === folder.id && doc.name.startsWith('Životopis'));
+    expect(copied).toHaveLength(1);
+    expect(view.doc_url).not.toBe(documents.get('d1')!.doc_url);
+  });
+
+  it('names a copy in a language the app has no catalog for with the language code', () => {
+    const { service, drive } = setup();
+    service.createTranslation('d1', 'de');
+    expect([...drive.documents.values()].some((doc) => doc.name.endsWith('[de]'))).toBe(true);
+  });
+
+  it('offers the allowed languages that the document and its translations are not written in', () => {
+    const { service } = setup();
+    expect(service.missingLanguages('d1')).toEqual(['cs', 'de']);
+    service.createTranslation('d1', 'cs');
+    expect(service.missingLanguages('d1')).toEqual(['de']);
+    expect(service.missingLanguages('d-new-1')).toEqual(['de']);
+    service.createTranslation('d-new-1', 'de');
+    expect(service.missingLanguages('d1')).toEqual([]);
+    expect(service.missingLanguages('d-new-2')).toEqual([]);
+  });
+
+  it('refuses a language that is not allowed, one that already exists and a document without a folder', () => {
+    const { service, applications, setLanguages } = setup();
+    expect(() => service.createTranslation('d1', 'fr')).toThrowError(expect.objectContaining({ code: 'language_not_allowed' }));
+    expect(() => service.createTranslation('d1', 'en')).toThrowError(expect.objectContaining({ code: 'translation_exists' }));
+    service.createTranslation('d1', 'cs');
+    expect(() => service.createTranslation('d1', 'cs')).toThrowError(expect.objectContaining({ code: 'translation_exists' }));
+    setLanguages(['en']);
+    expect(() => service.createTranslation('d1', 'de')).toThrowError(expect.objectContaining({ code: 'language_not_allowed' }));
+    setLanguages(['en', 'de']);
+    applications.update('a1', { folder_url: '' });
+    expect(() => service.createTranslation('d1', 'de')).toThrowError(expect.objectContaining({ code: 'application_folder_missing' }));
+    expect(() => service.createTranslation('ghost', 'de')).toThrowError(expect.objectContaining({ code: 'document_not_found' }));
+  });
+
+  it('names the PDF of a translation in its own language', () => {
+    const { service } = setup();
+    const view = service.createTranslation('d1', 'cs');
+    const exported = service.exportPdf(view.id);
+    expect(exported.pdf_url).toMatch(/^https:/);
+  });
+
+  it('tells the PDF of a language without its own catalog from the English one by a code in the name', () => {
+    const { service, drive } = setup();
+    service.exportPdf('d1');
+    const german = service.createTranslation('d1', 'de');
+    service.exportPdf(german.id);
+    const names = [...drive.documents.values()].map((doc) => doc.name).filter((name) => name.endsWith('.pdf'));
+    expect(names).toHaveLength(2);
+    expect(names.filter((name) => name.endsWith('[de].pdf'))).toHaveLength(1);
   });
 });

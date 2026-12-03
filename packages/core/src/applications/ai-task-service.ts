@@ -1,4 +1,5 @@
 import { NotFoundError, ValidationError } from '../errors';
+import { documentLanguage, languageName } from '../languages';
 import { renderPrompt } from '../prompt';
 import type { Repository } from '../repository';
 import type { PromptType } from '../seed';
@@ -82,12 +83,42 @@ export class AiTaskService {
     const id = newId();
     const instructions = renderPrompt(this.deps.prompt(type), {
       task_id: id, document_id: doc.id, application_id: application.id, job_id: application.job_id,
-      language: LANGUAGE_NAMES[application.language] ?? 'English',
+      language: languageName(documentLanguage(doc, application)),
       app_language: LANGUAGE_NAMES[this.deps.language()] ?? 'English',
       notes: extra === '' ? '' : `Instructions from the user: ${extra}`,
     });
     return tasks.insert({
       id, created_at: now(), application_id: application.id, job_id: application.job_id, type, target_type: 'document', target_id: doc.id,
+      instructions,
+      status: 'pending', ai_note: '', completed_at: '',
+    });
+  }
+
+  /**
+   * Queues the AI to translate a document that was made by Translate: it writes into the copy, the original is only read.
+   * A waiting or running task is returned instead of a duplicate. No experience is needed: nothing is judged.
+   */
+  requestTranslation(documentId: string, notes = ''): AiTask {
+    const { tasks, documents, applications, newId, now } = this.deps;
+    const doc = documents.get(documentId);
+    if (!doc) throw new NotFoundError('document_not_found', `Document ${documentId} not found`, { id: documentId });
+    if (doc.source_id === '') throw new ValidationError('document_not_translation', `Document ${documentId} is not a translation`, { id: documentId });
+    const source = documents.get(doc.source_id);
+    if (!source) throw new NotFoundError('document_not_found', `Document ${doc.source_id} not found`, { id: doc.source_id });
+    const application = applications.get(doc.application_id);
+    if (!application) throw new NotFoundError('application_not_found', `Application ${doc.application_id} not found`, { id: doc.application_id });
+    const current = this.documentTaskFor(documentId);
+    if (current && ACTIVE.includes(current.status)) return current;
+    const extra = notes.trim();
+    const id = newId();
+    const instructions = renderPrompt(this.deps.prompt('translate_document'), {
+      task_id: id, document_id: doc.id, source_document_id: source.id, application_id: application.id, job_id: application.job_id,
+      language: languageName(documentLanguage(doc, application)),
+      source_language: languageName(documentLanguage(source, application)),
+      notes: extra === '' ? '' : `Instructions from the user: ${extra}`,
+    });
+    return tasks.insert({
+      id, created_at: now(), application_id: application.id, job_id: application.job_id, type: 'translate_document', target_type: 'document', target_id: doc.id,
       instructions,
       status: 'pending', ai_note: '', completed_at: '',
     });

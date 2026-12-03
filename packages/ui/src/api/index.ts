@@ -49,6 +49,8 @@ export const api = {
   updateJob: (id: string, patch: { notes?: string; is_gig?: boolean; is_remote?: boolean; is_hybrid?: boolean; is_contract?: boolean; contact_person?: string; no_reason?: string; gig_shift?: string; gig_priority?: boolean; salary_min?: string; salary_max?: string; salary_currency?: string; salary_period?: string; location?: string; url?: string; status?: string }) => call<Job>('updateJob', { id, ...patch }),
   requestJobMatch: (id: string) => call<AiTask>('requestJobMatch', { id }),
   requestDocumentAi: (documentId: string, notes: string) => call<AiTask>('requestDocumentAi', { documentId, notes }),
+  translateDocument: (documentId: string, language: string, notes = '') => call<{ document: DocumentView; task: AiTask }>('translateDocument', { documentId, language, notes }),
+  requestTranslationAi: (documentId: string, notes = '') => call<AiTask>('requestTranslationAi', { documentId, notes }),
   requestQuestionAi: (questionId: string, notes: string) => call<AiTask>('requestQuestionAi', { questionId, notes }),
   requestQuestionsAi: (applicationId: string) => call<AiTask[]>('requestQuestionsAi', { applicationId }),
   listAiTasks: () => call<AiTaskRow[]>('listAiTasks'),

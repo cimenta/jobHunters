@@ -136,6 +136,10 @@ export interface ApplicationDocument {
   template_id: string;
   created_at: string;
   pdf_exported_at: string;
+  /** Language code of the text of the document; empty in a row from before documents had a language (read as the language of the application). */
+  language: string;
+  /** The id of the document this one is a translation of; empty in a document that is not a translation. */
+  source_id: string;
 }
 
 export interface Question {
